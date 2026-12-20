@@ -20,11 +20,25 @@ TOTAL_GAMES = 38
 standings_data = json.load(open(STANDINGS_PATH))
 table = standings_data["standings"][0]["table"]
 season = standings_data["season"]
-matchday = season["currentMatchday"]
 table = sorted(table, key=lambda t: (t["position"], -t["points"], -t["goalDifference"]))
 
 matches_data = json.load(open(MATCHES_PATH))
 finished = [m for m in matches_data["matches"] if m["status"] == "FINISHED"]
+
+def round_in_progress(matches, fallback):
+    """Highest matchday with at least half its games played or under way.
+    football-data.org's currentMatchday jumps ahead when a few games are
+    played early (e.g. matchday 23 games moved up for the January Supercopa,
+    Dec 2026), so it can't be used as the label on its own."""
+    total, started = defaultdict(int), defaultdict(int)
+    for m in matches:
+        total[m["matchday"]] += 1
+        if m["status"] in ("FINISHED", "IN_PLAY", "PAUSED"):
+            started[m["matchday"]] += 1
+    live = [md for md in total if started[md] * 2 >= total[md]]
+    return max(live) if live else fallback
+
+matchday = round_in_progress(matches_data["matches"], season["currentMatchday"])
 
 scorers_data = json.load(open(SCORERS_PATH))
 scorers = scorers_data["scorers"]
